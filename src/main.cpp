@@ -47,7 +47,7 @@ File dataFile; // Create file object
 
 void onCheckIn() {
   unsigned long timeSeconds = millis() / 1000;
-  dataFile = SD.open("log.csv", FILE_WRITE);
+  dataFile = SD.open("/log.csv", FILE_WRITE);
   if(dataFile) {
     dataFile.print(timeSeconds);
     dataFile.print(",");
@@ -62,7 +62,7 @@ void onCheckIn() {
 
 void onCheckOut() {
   unsigned long timeSeconds = millis() / 1000;
-  dataFile = SD.open("log.csv", FILE_WRITE);
+  dataFile = SD.open("/log.csv", FILE_WRITE);
   if(dataFile) {
     dataFile.print(timeSeconds);
     dataFile.print(",");
@@ -77,7 +77,7 @@ void onCheckOut() {
 
 void onHelpRequested() {
   unsigned long timeSeconds = millis() / 1000;
-  dataFile = SD.open("log.csv", FILE_WRITE);
+  dataFile = SD.open("/log.csv", FILE_WRITE);
   if(dataFile) {
     dataFile.print(timeSeconds);
     dataFile.print(",");
@@ -186,6 +186,7 @@ void onCardScanned(String uid) {
 // ------------------------------- Staff Data Page (Done by James, 3/3) -------------------------------
 // [7] D. Saju, "Lab #7: ESP32 Wi-Fi Access Points and Web Servers" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
 // [8] D. Saju, "Lab #11: Arrays, Loops and JSON" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [9] https://randomnerdtutorials.com/esp32-http-get-post-arduino/ 
 const char* ssid = "StudyRoom01"; // Wi-Fi Access Point SSID
 const char* password = "12345678"; // Wi-Fi Access Point Password
 WebServer server(80); // Create Web Server Object
@@ -222,12 +223,12 @@ void setup() {
   else { 
     Serial.println("SD Card Not Found"); 
   }
-  if (SD.exists("log.csv")) {
+  if (SD.exists("/log.csv")) {
     Serial.println("File Already Exists");
   }
   else {
     Serial.println("Creating File...");
-    dataFile = SD.open("log.csv", FILE_WRITE);
+    dataFile = SD.open("/log.csv", FILE_WRITE);
     if(dataFile) {
       dataFile.println("Time, Event"); // CSV Header
       dataFile.close();
