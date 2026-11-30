@@ -43,47 +43,19 @@
 // ------------------------------- Data Logging (Done by James, 1/3) -------------------------------
 // [1] D. Saju, “Lab #5: SPI & SD Card” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
 // [2] D. Saju, “Lab #10: Event-Driven Programming” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [3] https://www.geeksforgeeks.org/cpp/passing-a-function-as-a-parameter-in-cpp/
 File dataFile; // Create file object
 
-void onCheckIn() {
+// onEvent writes to the SD Card depending on the event
+void onEvent(const char* eventName, const char* logMessage) {
   unsigned long timeSeconds = millis() / 1000;
   dataFile = SD.open("/log.csv", FILE_WRITE);
   if(dataFile) {
     dataFile.print(timeSeconds);
     dataFile.print(",");
-    dataFile.println("Check-In");
+    dataFile.println(eventName);
     dataFile.close();
-    Serial.println("Check-In Logged");
-  }
-  else {
-    Serial.println("Error Opening File");
-  }
-}
-
-void onCheckOut() {
-  unsigned long timeSeconds = millis() / 1000;
-  dataFile = SD.open("/log.csv", FILE_WRITE);
-  if(dataFile) {
-    dataFile.print(timeSeconds);
-    dataFile.print(",");
-    dataFile.println("Check-Out");
-    dataFile.close();
-    Serial.println("Check-Out Logged");
-  }
-  else {
-    Serial.println("Error Opening File");
-  }
-}
-
-void onHelpRequested() {
-  unsigned long timeSeconds = millis() / 1000;
-  dataFile = SD.open("/log.csv", FILE_WRITE);
-  if(dataFile) {
-    dataFile.print(timeSeconds);
-    dataFile.print(",");
-    dataFile.println("Help Requested");
-    dataFile.close();
-    Serial.println("Help Request Logged");
+    Serial.println(logMessage);
   }
   else {
     Serial.println("Error Opening File");
@@ -91,8 +63,8 @@ void onHelpRequested() {
 }
 
 // ------------------------------- RFID Check-In (Done by James, 2/3) -------------------------------
-// [3] D. Saju, “Lab #9: MFRC522” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [4] https://docs.arduino.cc/built-in-examples/digital/BlinkWithoutDelay/ 
+// [4] D. Saju, “Lab #9: MFRC522” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [5] https://docs.arduino.cc/built-in-examples/digital/BlinkWithoutDelay/ 
 MFRC522 rfid(RFID_SS, RFID_RST); // Create MFRC22 Object
 String lastUID = ""; // Store Last Scanned UID
 unsigned long lastScanTime = 0;  // Store Last Scan Time
@@ -101,7 +73,7 @@ int numAuthorized = 1; // Number Of Authorized UIDs
 bool roomOccupied = false; // Track Room Status
 bool flashRedLED = false; // Track Red LED Flashing
 int ledState = LOW; // Variable to make the Red LED Flash
-const long interval = 200; // Blinking Interval in ms
+const long interval = 200; // Blinking Interval In ms
 unsigned long previousMillis = 0; // Store Last LED Update
 
 // getUID() turns the card's UID bytes into text
@@ -143,11 +115,11 @@ void onAccessGranted() {
   roomOccupied = !roomOccupied;
   if (roomOccupied == true) {       // Runs if the room is occupied
     digitalWrite(GREEN_LED, HIGH); 
-    onCheckIn();
+    onEvent("Check-In", "Check-In Logged");
     Serial.println("OCCUPIED"); 
   } 
   else {                            // Runs if the room is free
-    onCheckOut();
+    onEvent("Check-Out", "Check-Out Logged");
     Serial.println("FREE");
   }
 }
@@ -184,13 +156,14 @@ void onCardScanned(String uid) {
 // Event and Status Byte (Done by Desire, 3/3)
 
 // ------------------------------- Staff Data Page (Done by James, 3/3) -------------------------------
-// [7] D. Saju, "Lab #7: ESP32 Wi-Fi Access Points and Web Servers" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [8] D. Saju, "Lab #11: Arrays, Loops and JSON" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [9] https://randomnerdtutorials.com/esp32-http-get-post-arduino/ 
+// [9] D. Saju, "Lab #7: ESP32 Wi-Fi Access Points and Web Servers" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [10] D. Saju, "Lab #11: Arrays, Loops and JSON" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [11] https://randomnerdtutorials.com/esp32-http-get-post-arduino/ 
 const char* ssid = "StudyRoom01"; // Wi-Fi Access Point SSID
 const char* password = "12345678"; // Wi-Fi Access Point Password
 WebServer server(80); // Create Web Server Object
 
+// dataPage() serves a JSON Document
 void dataPage() {
   JsonDocument doc; // Create JSON Document
   doc["roomOccupied"] = roomOccupied; // Add Room Status
