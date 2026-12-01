@@ -31,7 +31,7 @@
 #define POT_PIN 34
 #define OLED_CS 14
 #define OLED_DC 27
-#define OLED_RST 17
+#define OLED_RES 17
 #define BMP_SDA 21
 #define BMP_SCL 22
 #define HELP_BUTTON 32
@@ -49,7 +49,7 @@ File dataFile; // Create file object
 // onEvent writes to the SD Card depending on the event
 void onEvent(const char* eventName, const char* logMessage) {
   unsigned long timeSeconds = millis() / 1000;
-  dataFile = SD.open("/log.csv", FILE_WRITE);
+  dataFile = SD.open("/log.csv", FILE_APPEND);
   if(dataFile) {
     dataFile.print(timeSeconds);
     dataFile.print(",");
