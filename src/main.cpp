@@ -144,77 +144,7 @@ void readTemperature()
 }
 
 //  Displaying on the OLED lab 6 & 8 
-
-
-// Fan Control - Lab 12 is used as reference (Done by Desire, 2/3)
-
-void adjustFanSpeed() {
-  int potValue = analogRead(POT_PIN);
-  tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
-   bool tooHot = sensorReady && tempCount > 0 &&
-                averageTemperature > setPoint;
-  changeStatus(HOT_MASK, tooHot);
-
-  if (statusIsOn(OCCUPIED_MASK) && tooHot) {
-    float difference = averageTemperature - setPoint;
-    fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
-    if (fanLevel > 255) fanLevel = 255;
-    if (fanLevel < 1) fanLevel = 1;
-  } else {
-    fanLevel = 0;
-  }
-  ledcWrite(FAN_LED, fanLevel);
-}
-
-void updateDisplay()
-{
-    if (oledReady == true)
-    {
-        deselectSPI();
-        display.clearDisplay();
-        display.setTextColor(SSD1306_WHITE);
-        display.setTextSize(1);
-        display.setCursor(0, 0);
-        display.println("Smart Study Room");
-
-        // Room Status
-        if (statusIsOn(OCCUPIED_MASK) == true)
-        {
-            display.println("Room: Occupied");
-        }
-        else
-        {
-            display.println("Room: Free");
-        }
-
-        // Average Temperature
-        display.print("Avg temp: ");
-        if (tempCount > 0)
-        {
-            display.print(averageTemperature);
-        }
-        else
-        {
-            display.print("--");
-        }
-        display.println(" C");
-
-        // Set Point and Fan Level
-        display.print("Set point: ");
-        display.print(setPoint);
-        display.println(" C");
-        display.print("Fan PWM: ");
-        display.println(fanLevel);
-
-        // Help Request
-        if (statusIsOn(HELP_MASK) == true)
-        {
-            display.println("HELP REQUESTED");
-        }
-      }
-     }
 // Event and Status Byte (Done by Desire, 3/3)
-
 void printStatusByte()
 {
     Serial.print("Status byte: ");
@@ -265,6 +195,84 @@ void setOccupied(bool occupied)
         Serial.println("Room free");
     }
 }
+
+// Fan Control - Lab 12 is used as reference (Done by Desire, 2/3)
+
+void adjustFanSpeed() {
+  int potValue = analogRead(POT_PIN);
+  tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
+   bool tooHot = sensorReady && tempCount > 0 &&
+                averageTemperature > tempPoint;
+  changeStatus(HOT_MASK, tooHot);
+
+  if (statusIsOn(OCCUPIED_MASK) && tooHot) {
+    float difference = averageTemperature - tempPoint;
+    fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
+    if (fanLevel > 255) fanLevel = 255;
+    if (fanLevel < 1) fanLevel = 1;
+  } else {
+    fanLevel = 0;
+  }
+  ledcWrite(FAN_LED, fanLevel);
+}
+
+void updateDisplay()
+{
+    if (oledReady == true)
+    {
+        deselectSPI();
+
+        display.clearDisplay();
+        display.setTextColor(SSD1306_WHITE);
+        display.setTextSize(1);
+        display.setCursor(0, 0);
+
+        display.println("Smart Study Room");
+
+        // Room Status
+        if (statusOn(OCCUPIED_MASK) == true)
+        {
+            display.println("Room: Occupied");
+        }
+        else
+        {
+            display.println("Room: Free");
+        }
+
+        // Average Temperature
+        display.print("Avg temp: ");
+
+        if (tempCount > 0)
+        {
+            display.print(averageTemperature);
+        }
+        else
+        {
+            display.print("--");
+        }
+
+        display.println(" C");
+
+        // Set Point and Fan Level
+        display.print("Set point: ");
+        display.print(tempPoint);
+        display.println(" C");
+
+        display.print("Fan PWM: ");
+        display.println(fanLevel);
+
+        // Help Request
+        if (statusOn(HELP_MASK) == true)
+        {
+            display.println("HELP REQUESTED");
+        }
+
+        display.display();
+        deselectSPI();
+    }
+}
+
+
 // Help button - lab 10 
 void IRAM_ATTR helpISR(){
 helpFlag = true;
@@ -293,31 +301,107 @@ void checkHelpButton(){
 
 // Staff Message over BLE (Done by Desire & James, 1/1)
 
-void setup() {
-  pinMode(OLED_CS, OUTPUT);
-  pinMode(HELP_BUTTON, INPUT_PULLUP);
-  pinMode(POT_PIN, INPUT);
- 
-  //Lab 12 ADC & PWM settings
-analogReadResolution(12);
-analogSetAttenuation(ADC_11db);
-ledcAttach(FAN_LED, FAN_FREQ, FAN_RESOLUTION);
-ledcWrite(FAN_CHANNEL, 0);
+void setup()
+{
+    Serial.begin(115200);
 
-SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
- Wire.begin(BMP_SDA, BMP_SCL);
-  sensorReady = bmp.begin(0x76);
-  if (!sensorReady) sensorReady = bmp.begin(0x77);
-  if (!sensorReady) Serial.println("BMP280 not found");
+    // Pin configuration
+    pinMode(RFID_SS, OUTPUT);
+    pinMode(SD_CS, OUTPUT);
+    pinMode(OLED_CS, OUTPUT);
+    pinMode(HELP_BUTTON, INPUT_PULLUP);
+    pinMode(POT_PIN, INPUT);
 
-  deselectSPI();
-  oledReady = display.begin(SSD1306_SWITCHCAPVCC);
-  if (!oledReady) Serial.println("OLED initialization failed");
-  deselectSPI();
-  attachInterrupt(digitalPinToInterrupt(HELP_BUTTON), helpISR, FALLING);
+    deselectSPI();
+
+    // Lab 12 - ADC and PWM
+    analogReadResolution(12);
+    analogSetAttenuation(ADC_11db);
+
+    ledcAttach(FAN_LED, FAN_FREQ, FAN_RESOLUTION);
+    ledcWrite(FAN_LED, 0);
+
+    // SPI and I2C
+    SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
+    Wire.begin(BMP_SDA, BMP_SCL);
+
+    // Lab 6 - BMP280
+    sensorReady = bmp.begin(0x76);
+
+    if (sensorReady == false)
+    {
+        sensorReady = bmp.begin(0x77);
+    }
+
+    if (sensorReady == false)
+    {
+        Serial.println("BMP280 not found");
+    }
+    else
+    {
+        Serial.println("BMP280 Started");
+    }
+
+    // Lab 6 & 8 - OLED
+    deselectSPI();
+
+    oledReady = display.begin(SSD1306_SWITCHCAPVCC);
+
+    if (oledReady == false)
+    {
+        Serial.println("OLED initialization failed");
+    }
+    else
+    {
+        Serial.println("OLED Started");
+    }
+
+    deselectSPI();
+
+    // Lab 10 - Interrupt
+    attachInterrupt(
+        digitalPinToInterrupt(HELP_BUTTON),
+        helpISR,
+        FALLING
+    );
+
+    readTemperature();
+    adjustFanSpeed();
+    updateDisplay();
+    printStatusByte();
 }
 
+void loop()
+{
+    unsigned long now = millis();
 
-void loop() {
+    checkHelpButton();
 
+    // Read temperature every 2 seconds
+    if (now - lastTempTime >= TEMP_INTERVAL)
+    {
+        lastTempTime = now;
+        readTemperature();
+    }
+
+    // Adjust fan speed
+    adjustFanSpeed();
+
+    // Update OLED every 500 ms
+    if (now - lastDisplayTime >= DISPLAY_INTERVAL)
+    {
+        lastDisplayTime = now;
+        updateDisplay();
+    }
+
+    // Temporary occupancy test without RFID
+    if (Serial.available() > 0)
+    {
+        char command = Serial.read();
+
+        if (command == 'o')
+        {
+            setOccupied(!statusOn(OCCUPIED_MASK));
+        }
+    }
 }
