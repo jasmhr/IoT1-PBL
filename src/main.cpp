@@ -65,27 +65,27 @@ void onEvent(const char* eventName, const char* logMessage) {
 // ------------------------------- RFID Check-In (Done by James, 2/3) -------------------------------
 // [4] D. Saju, “Lab #9: MFRC522” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
 // [5] https://docs.arduino.cc/built-in-examples/digital/BlinkWithoutDelay/ 
-MFRC522 rfid(RFID_SS, RFID_RST); // Create MFRC22 Object
-String lastUID = ""; // Store Last Scanned UID
-unsigned long lastScanTime = 0;  // Store Last Scan Time
-String authorizedUIDs[] = {"D0 A3 F5 5F"}; // Store Authorized UIDs
-int numAuthorized = 1; // Number Of Authorized UIDs
-bool roomOccupied = false; // Track Room Status
-bool flashRedLED = false; // Track Red LED Flashing
-int ledState = LOW; // Variable to make the Red LED Flash
-const long interval = 200; // Blinking Interval In ms
-unsigned long previousMillis = 0; // Store Last LED Update
+MFRC522 rfid(RFID_SS, RFID_RST); // Create MFRC22 object
+String lastUID = ""; // Store last scanned UID
+unsigned long lastScanTime = 0;  // Store last scan time
+String authorizedUIDs[] = {"D0 A3 F5 5F"}; // Store authorized UIDs
+int numAuthorized = 1; // Number of authorized UIDs
+bool roomOccupied = false; // Track room status
+bool flashRedLED = false; // Track red LED flashing
+int ledState = LOW; // Variable to make the red LED flash
+const long interval = 200; // Blinking interval in ms
+unsigned long previousMillis = 0; // Store last LED update
 
 // getUID() turns the card's UID bytes into text
 String getUID() {
   String uid = "";
-  for (byte i = 0; i < rfid.uid.size; i++) {
-    if (rfid.uid.uidByte[i] < 0x10) {
-      uid = uid + "0";
+  for (byte i = 0; i < rfid.uid.size; i++) { // Loop through every byte of the UID array
+    if (rfid.uid.uidByte[i] < 0x10) { // Check if byte value is less than 16 (0x10)
+      uid = uid + "0"; // If so, append 0 for formatting (xx)
     }
-    uid = uid + String(rfid.uid.uidByte[i], HEX);
-    if (i < rfid.uid.size - 1) {
-      uid = uid + " ";
+    uid = uid + String(rfid.uid.uidByte[i], HEX); // Convert to hex
+    if (i < rfid.uid.size - 1) { // Check if the byte is not the last in the sequence
+      uid = uid + " "; // If so, append a space for formatting (xx xx xx xx)
     }
   }
   uid.toUpperCase();
@@ -95,7 +95,7 @@ String getUID() {
 // isAuthorized() checks if the card's UID is in the authorizedUIDs array
 bool isAuthorized(String uid) { 
   for (int i = 0; i < numAuthorized; i++) { 
-    if (uid == authorizedUIDs[i]) { 
+    if (uid == authorizedUIDs[i]) {
       return true; 
     } 
   } 
@@ -159,20 +159,20 @@ void onCardScanned(String uid) {
 // [9] D. Saju, "Lab #7: ESP32 Wi-Fi Access Points and Web Servers" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
 // [10] D. Saju, "Lab #11: Arrays, Loops and JSON" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
 // [11] https://randomnerdtutorials.com/esp32-http-get-post-arduino/ 
-const char* ssid = "StudyRoom01"; // Wi-Fi Access Point SSID
-const char* password = "12345678"; // Wi-Fi Access Point Password
-WebServer server(80); // Create Web Server Object
+const char* ssid = "StudyRoom01"; // Wi-Fi access point SSID
+const char* password = "12345678"; // Wi-Fi access point password
+WebServer server(80); // Create web server
 
-// dataPage() serves a JSON Document
+// dataPage() serves a JSON document
 void dataPage() {
-  JsonDocument doc; // Create JSON Document
-  doc["roomOccupied"] = roomOccupied; // Add Room Status
-  // doc["averageTemperature"] = averageTemperature; // Add Average Temperature
-  // doc["fanLevel"] = fanLevel; // Add Fan Level
-  // doc["statusByte"] = statusByte; // Add Status Byte
+  JsonDocument doc; // Create JSON document
+  doc["roomOccupied"] = roomOccupied; // Add room status
+  // doc["averageTemperature"] = averageTemperature; // Add average temperature
+  // doc["fanLevel"] = fanLevel; // Add fan level
+  // doc["statusByte"] = statusByte; // Add status byte
 
-  String json; // Create JSON String
-  serializeJson(doc, json); // Serialize JSON Document
+  String json; // Create JSON string
+  serializeJson(doc, json); // Serialize JSON document
   server.send(200, "application/json", json); // Send JSON
 }
 
@@ -180,15 +180,16 @@ void dataPage() {
 
 void setup() {
   // Standard Setup
-  Serial.begin(115200); // Set Baud Rate to 115200
-  Serial.println("Program Started"); // Indicate Program Start
-  SPI.begin(); // Initialize SPI
+  Serial.begin(115200);
+  Serial.println("Program Started");
+  SPI.begin();
 
   // Pin Setup
   pinMode(GREEN_LED, OUTPUT); // RFID Check-In
   pinMode(RED_LED, OUTPUT); // RFID Check-In
 
   // Data Logging Setup
+  // [12] https://esp32io.com/tutorials/esp32-sd-card
   Serial.println("Initializing SD Card...");
   if(SD.begin(SD_CS)) { 
     Serial.println("SD Card Found"); 
@@ -203,7 +204,7 @@ void setup() {
     Serial.println("Creating File...");
     dataFile = SD.open("/log.csv", FILE_WRITE);
     if(dataFile) {
-      dataFile.println("Time, Event"); // CSV Header
+      dataFile.println("Time, Event");
       dataFile.close();
       Serial.println("CSV Header Written");
     }
@@ -220,7 +221,7 @@ void setup() {
   // Server Setup
   server.begin();
   Serial.println("Web Server Started");
-  server.on("/data", dataPage); // Route
+  server.on("/data", dataPage); // Route to /data
 
   // RFID Check-In Setup
   rfid.PCD_Init();
@@ -236,16 +237,16 @@ void loop() {
   if (rfid.PICC_IsNewCardPresent() == true && rfid.PICC_ReadCardSerial() == true) { 
     String uid = getUID(); 
     onCardScanned(uid); 
-    rfid.PICC_HaltA(); 
-    rfid.PCD_StopCrypto1();
+    rfid.PICC_HaltA(); // Stop communication
+    rfid.PCD_StopCrypto1(); // Stop encryption
   }
 
   // Red LED Loop
   if (flashRedLED) {
-    unsigned long currentMillis = millis(); // Store Current Millis()
-    if (currentMillis - previousMillis >= interval) {
+    unsigned long currentMillis = millis(); // Store current millis()
+    if (currentMillis - previousMillis >= interval) { // Check if interval has elapsed
       previousMillis = currentMillis;
-      if (ledState == LOW) { // if the LED is off, turn it on, and vice-versa
+      if (ledState == LOW) { // If the LED is off, turn it on, and vice-versa
         ledState = HIGH;
       } else {
         ledState = LOW;
