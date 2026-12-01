@@ -10,12 +10,12 @@
 #include <Adafruit_SSD1306.h> // OLED Display Library
 #include <Arduino.h> // Arduino Library
 #include <ArduinoJson.h> // Json Library
-#include <BLE_UART.h> // Bluetooth Library
+//#include <BLE_UART.h> // Bluetooth Library
 #include <MFRC522.h> // RFID Library
-#include <SD.h> // SD Card Library
+//#include <SD.h> // SD Card Library
 #include <SPI.h> // SPI Library
-#include <WebServer.h> // WebServer Library
-#include <Wifi.h> // WiFi Library
+//#include <WebServer.h> // WebServer Library
+//#include <Wifi.h> // WiFi Library
 #include <Wire.h> // I2C Library
 
 // Pin Numbers
@@ -44,6 +44,7 @@ const byte HOT_MASK      = 0b00000010;
 const byte HELP_MASK     = 0b00000100;
 byte statusByte = 0;
 
+String staffMessage = "";
 
 // OLED Display 
 #define SCREEN_WIDTH 128
@@ -171,7 +172,7 @@ void changeStatus(byte mask, bool turnOn)
         printStatusByte();
     }
 }
-bool statusIsOn(byte mask)
+bool statusOn(byte mask)
 {
     bool result = false;
 
@@ -205,7 +206,7 @@ void adjustFanSpeed() {
                 averageTemperature > tempPoint;
   changeStatus(HOT_MASK, tooHot);
 
-  if (statusIsOn(OCCUPIED_MASK) && tooHot) {
+  if (statusOn(OCCUPIED_MASK) && tooHot) {
     float difference = averageTemperature - tempPoint;
     fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
     if (fanLevel > 255) fanLevel = 255;
@@ -267,6 +268,13 @@ void updateDisplay()
             display.println("HELP REQUESTED");
         }
 
+        // BLE Staff Message
+        if (staffMessage != "")
+        {
+            display.print("Staff: ");
+            display.println(staffMessage);
+        }
+
         display.display();
         deselectSPI();
     }
@@ -302,6 +310,21 @@ void checkHelpButton(){
 // Staff Message over BLE (Done by Desire & James, 1/1)
 
 void setup()
+
+// Staff Message over BLE - Lab 8
+void checkStaffMessages()
+{
+    if (bleMessageAvailable() == true)
+    {
+        staffMessage = bleReadMessage();
+
+        Serial.print("Received: ");
+        Serial.println(staffMessage);
+
+        bleSend("Message received");
+    }
+}
+
 {
     Serial.begin(115200);
 
@@ -371,7 +394,13 @@ void setup()
     printStatusByte();
 }
 
+// Start Bluetooth Lab 8
+bleBegin("SmartStudyRoom");
+
 void loop()
+
+checkStaffMessages();
+
 {
     unsigned long now = millis();
 
