@@ -61,6 +61,8 @@ void onEvent(const char* eventName, const char* logMessage) {
 // ------------------------------- RFID Check-In (Done by James, 2/3) -------------------------------
 // [4] D. Saju, “Lab #9: MFRC522” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
 // [5] https://docs.arduino.cc/built-in-examples/digital/BlinkWithoutDelay/ 
+void setOccupied(bool occupied); // Declares the function before it is used in the RFID section.
+
 MFRC522 rfid(RFID_SS, RFID_RST); // Create MFRC22 object
 String lastUID = ""; // Store last scanned UID
 unsigned long lastScanTime = 0;  // Store last scan time
@@ -407,7 +409,7 @@ void setup() {
   pinMode(RFID_SS, OUTPUT);
   pinMode(SD_CS, OUTPUT);
   pinMode(OLED_CS, OUTPUT);
-  
+
   deselectSPI();
 
   // Lab 12 - ADC and PWM
