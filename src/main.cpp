@@ -36,10 +36,69 @@
 #define BMP_SCL 22
 #define HELP_BUTTON 32
 
+// ------------------------------- Sensing & Display (Done by Desire, 1/3) -------------------------------
+// [1] Lab 6
+// [2] Lab 11
+Adafruit_BMP280 bmp;
+const int NUM_SAMPLES = 10;
+float temperatures[NUM_SAMPLES];
+float averageTemperature = 0;
+// Temperature index array & valid temperature readings
+int tempIndex = 0;
+int tempCount = 0;
+// Sensor Initialization Flag - Lab 6
+bool sensorReady = false;
+// Temperature Timer - Lab 10
+unsigned long lastTempTime = 0;
+const unsigned long TEMP_INTERVAL = 2000;
+
+void deselectSPI() {
+    digitalWrite(RFID_SS, HIGH);
+    digitalWrite(SD_CS, HIGH);
+    digitalWrite(OLED_CS, HIGH);
+}
+
+// calculating averages of store tmp valuesLab 11
+float getAverage() {
+    float sum = 0;
+    float average = 0;
+    if (tempCount > 0) {
+        for (int i = 0; i < tempCount; i++) {
+            sum = sum + temperatures[i];
+        }
+        average = sum / tempCount;
+    }
+    return average;
+}
+
+// storing new temp values in the array
+void readTemperature() {
+    if (sensorReady) {
+        float currentTemp = bmp.readTemperature();
+        if (!isnan(currentTemp) &&
+            currentTemp >= 0 &&
+             currentTemp <= 50) {
+         
+            temperatures[tempIndex] = currentTemp;
+            tempIndex++;
+            if (tempIndex == NUM_SAMPLES) {
+                tempIndex = 0;
+          }
+
+            if (tempCount < NUM_SAMPLES) {
+                tempCount++;
+          }
+            averageTemperature = getAverage();
+            Serial.print("Average temperature: ");
+            Serial.println(averageTemperature, 1);
+          }
+        }
+     }
+
 // ------------------------------- Data Logging (Done by James, 1/3) -------------------------------
-// [1] D. Saju, “Lab #5: SPI & SD Card” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [2] D. Saju, “Lab #10: Event-Driven Programming” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [3] https://www.geeksforgeeks.org/cpp/passing-a-function-as-a-parameter-in-cpp/
+// [3] D. Saju, “Lab #5: SPI & SD Card” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [4] D. Saju, “Lab #10: Event-Driven Programming” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [5] https://www.geeksforgeeks.org/cpp/passing-a-function-as-a-parameter-in-cpp/
 File dataFile; // Create file object
 
 // onEvent writes to the SD Card depending on the event
@@ -58,9 +117,111 @@ void onEvent(const char* eventName, const char* logMessage) {
   }
 }
 
+// ------------------------------- Event and Status Byte (Done by Desire, 3/3) -------------------------------
+// [6] Status Byte (lecture 2 slides)
+const byte OCCUPIED_MASK = 0b00000001;
+const byte HOT_MASK      = 0b00000010;
+const byte HELP_MASK     = 0b00000100;
+
+byte statusByte = 0;
+void printStatusByte() {
+    Serial.print("Status byte: ");
+    for (int bit = 7; bit >= 0; bit--) {
+        Serial.print((statusByte >> bit) & 1);
+    }
+    Serial.println();
+}
+
+void changeStatus(byte mask, bool turnOn) {
+    byte previous = statusByte;
+    if (turnOn == true) {
+        statusByte |= mask;
+    } else {
+        statusByte &= ~mask;
+    }
+    if (previous != statusByte) {
+        printStatusByte();
+    }
+}
+
+bool statusOn(byte mask) {
+    bool result = false;
+    if ((statusByte & mask) != 0) {
+        result = true;
+    }
+    return result;
+}
+
+void setOccupied(bool occupied) {
+    changeStatus(OCCUPIED_MASK, occupied);
+
+    if (occupied == true) {
+        Serial.println("Room occupied");
+    } else {
+       changeStatus(HELP_MASK, false);
+        Serial.println("Room free");
+    }
+}
+
+// Help Button
+// [7] Lab 10
+volatile bool helpFlag = false;
+unsigned long lastHelpTime = 0;
+const unsigned long HELP_DEBOUNCE = 250;
+
+void IRAM_ATTR helpISR() {
+    helpFlag = true;
+}
+
+void checkHelpButton() {
+    if (helpFlag == true)
+    {
+        noInterrupts();
+        helpFlag = false;
+        interrupts();
+        unsigned long now = millis();
+        if (lastHelpTime == 0 || now - lastHelpTime >= HELP_DEBOUNCE) {
+            if (digitalRead(HELP_BUTTON) == LOW) {
+                lastHelpTime = now;
+                changeStatus(HELP_MASK, true);
+                Serial.println("Help Button Pressed");
+                onEvent("Help Requested", "Help Request Logged"); // Log Help Request (Data Logging)
+            }
+        }
+    }
+}
+
+// ------------------------------- Fan Control (Done by Desire, 1/3) -------------------------------
+// pwm fan control
+// [8] Lab 12
+#define FAN_CHANNEL 0
+#define FAN_FREQ 5000
+#define FAN_RESOLUTION 8
+// FAN CONTROL VARIABLES - Lab 12
+float tempPoint = 24.0;
+int fanLevel = 0;
+void adjustFanSpeed() {
+    int potValue = analogRead(POT_PIN);
+    tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
+    bool tooHot = sensorReady && tempCount > 0 &&
+                  averageTemperature > tempPoint;
+    changeStatus(HOT_MASK, tooHot);
+    if (statusOn(OCCUPIED_MASK) && tooHot) {
+        float difference = averageTemperature - tempPoint;
+        fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
+        if (fanLevel > 255)
+            fanLevel = 255;
+        if (fanLevel < 1)
+            fanLevel = 1;
+    } else {
+        fanLevel = 0;
+    }
+    ledcWrite(FAN_LED, fanLevel);
+}
+
 // ------------------------------- RFID Check-In (Done by James, 2/3) -------------------------------
-// [4] D. Saju, “Lab #9: MFRC522” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [5] https://docs.arduino.cc/built-in-examples/digital/BlinkWithoutDelay/ 
+// [9] D. Saju, “Lab #9: MFRC522” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [10] https://docs.arduino.cc/built-in-examples/digital/BlinkWithoutDelay/ 
 void setOccupied(bool occupied); // Declares the function before it is used in the RFID section.
 
 MFRC522 rfid(RFID_SS, RFID_RST); // Create MFRC22 object
@@ -129,6 +290,7 @@ void onAccessDenied() {
   Serial.println("ACCESS DENIED"); 
   allIndicatorsOff(); 
   flashRedLED = true;
+  fanLevel = 0;
 }
 
 // onCardScanned() is called when a card is scanned
@@ -149,169 +311,10 @@ void onCardScanned(String uid) {
   }
 }
 
-// ------------------------------- Sensing & Display (Done by Desire, 1/3) -------------------------------
-// Lab 6 & 11
-Adafruit_BMP280 bmp;
-const int NUM_SAMPLES = 10;
-float temperatures[NUM_SAMPLES];
-float averageTemperature = 0;
-// Temperature index array & valid temperature readings
-int tempIndex = 0;
-int tempCount = 0;
-// Sensor Initialization Flag - Lab 6
-bool sensorReady = false;
-// Temperature Timer - Lab 10
-unsigned long lastTempTime = 0;
-const unsigned long TEMP_INTERVAL = 2000;
-
-void deselectSPI() {
-    digitalWrite(RFID_SS, HIGH);
-    digitalWrite(SD_CS, HIGH);
-    digitalWrite(OLED_CS, HIGH);
-}
-
-// calculating averages of store tmp valuesLab 11
-float getAverage() {
-    float sum = 0;
-    float average = 0;
-    if (tempCount > 0) {
-        for (int i = 0; i < tempCount; i++) {
-            sum = sum + temperatures[i];
-        }
-        average = sum / tempCount;
-    }
-    return average;
-}
-
-// storing new temp values in the array
-void readTemperature() {
-    if (sensorReady) {
-        float currentTemp = bmp.readTemperature();
-        if (!isnan(currentTemp) &&
-            currentTemp >= 0 &&
-             currentTemp <= 50) {
-         
-            temperatures[tempIndex] = currentTemp;
-            tempIndex++;
-            if (tempIndex == NUM_SAMPLES) {
-                tempIndex = 0;
-          }
-
-            if (tempCount < NUM_SAMPLES) {
-                tempCount++;
-          }
-            averageTemperature = getAverage();
-            Serial.print("Average temperature: ");
-            Serial.println(averageTemperature, 1);
-          }
-        }
-     }
-
-
-// ------------------------------- Event and Status Byte (Done by Desire, 2/3) -------------------------------
-// Status Byte (lecture 2 slides)
-const byte OCCUPIED_MASK = 0b00000001;
-const byte HOT_MASK      = 0b00000010;
-const byte HELP_MASK     = 0b00000100;
-
-byte statusByte = 0;
-void printStatusByte() {
-    Serial.print("Status byte: ");
-    for (int bit = 7; bit >= 0; bit--) {
-        Serial.print((statusByte >> bit) & 1);
-    }
-    Serial.println();
-}
-
-void changeStatus(byte mask, bool turnOn) {
-    byte previous = statusByte;
-    if (turnOn == true) {
-        statusByte |= mask;
-    } else {
-        statusByte &= ~mask;
-    }
-    if (previous != statusByte) {
-        printStatusByte();
-    }
-}
-
-bool statusOn(byte mask) {
-    bool result = false;
-    if ((statusByte & mask) != 0) {
-        result = true;
-    }
-    return result;
-}
-
-void setOccupied(bool occupied) {
-    changeStatus(OCCUPIED_MASK, occupied);
-
-    if (occupied == true) {
-        Serial.println("Room occupied");
-    } else {
-       changeStatus(HELP_MASK, false);
-        Serial.println("Room free");
-    }
-}
-
-// Help Button - Lab 10
-volatile bool helpFlag = false;
-unsigned long lastHelpTime = 0;
-const unsigned long HELP_DEBOUNCE = 250;
-
-void IRAM_ATTR helpISR() {
-    helpFlag = true;
-}
-
-void checkHelpButton() {
-    if (helpFlag == true)
-    {
-        noInterrupts();
-        helpFlag = false;
-        interrupts();
-        unsigned long now = millis();
-        if (lastHelpTime == 0 || now - lastHelpTime >= HELP_DEBOUNCE) {
-            if (digitalRead(HELP_BUTTON) == LOW) {
-                lastHelpTime = now;
-                changeStatus(HELP_MASK, true);
-                Serial.println("Help Button Pressed");
-                onEvent("Help Requested", "Help Request Logged"); // Log Help Request (Data Logging)
-            }
-        }
-    }
-}
-
-// ------------------------------- Fan Control (Done by Desire, 3/3) -------------------------------
-// pwm fan control - Lab 12
-#define FAN_CHANNEL 0
-#define FAN_FREQ 5000
-#define FAN_RESOLUTION 8
-// FAN CONTROL VARIABLES - Lab 12
-float tempPoint = 24.0;
-int fanLevel = 0;
-void adjustFanSpeed() {
-    int potValue = analogRead(POT_PIN);
-    tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
-    bool tooHot = sensorReady && tempCount > 0 &&
-                  averageTemperature > tempPoint;
-    changeStatus(HOT_MASK, tooHot);
-    if (statusOn(OCCUPIED_MASK) && tooHot) {
-        float difference = averageTemperature - tempPoint;
-        fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
-        if (fanLevel > 255)
-            fanLevel = 255;
-        if (fanLevel < 1)
-            fanLevel = 1;
-    } else {
-        fanLevel = 0;
-    }
-    ledcWrite(FAN_LED, fanLevel);
-}
-
 // ------------------------------- Staff Data Page (Done by James, 3/3) -------------------------------
-// [9] D. Saju, "Lab #7: ESP32 Wi-Fi Access Points and Web Servers" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [10] D. Saju, "Lab #11: Arrays, Loops and JSON" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
-// [11] https://randomnerdtutorials.com/esp32-http-get-post-arduino/ 
+// [11] D. Saju, "Lab #7: ESP32 Wi-Fi Access Points and Web Servers" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [12] D. Saju, "Lab #11: Arrays, Loops and JSON" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [13] https://randomnerdtutorials.com/esp32-http-get-post-arduino/ 
 const char* ssid = "StudyRoom01"; // Wi-Fi access point SSID
 const char* password = "12345678"; // Wi-Fi access point password
 WebServer server(80); // Create web server
@@ -450,7 +453,7 @@ void setup() {
   // bleBegin("SmartStudyRoom");
 
   // Data Logging Setup
-  // [12] https://esp32io.com/tutorials/esp32-sd-card
+  // [14] https://esp32io.com/tutorials/esp32-sd-card
   Serial.println("Initializing SD Card...");
   if(SD.begin(SD_CS)) { 
     Serial.println("SD Card Found"); 
