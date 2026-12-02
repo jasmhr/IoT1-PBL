@@ -75,6 +75,9 @@ float getAverage() {
 void readTemperature() {
     if (sensorReady) {
         float currentTemp = bmp.readTemperature();
+		Serial.print("Raw temperature: ");
+		Serial.println(currentTemp, 2);
+
         if (!isnan(currentTemp) &&
             currentTemp >= 0 &&
              currentTemp <= 50) {
@@ -194,19 +197,19 @@ void checkHelpButton() {
 // ------------------------------- Fan Control (Done by Desire, 1/3) -------------------------------
 // pwm fan control
 // [8] Lab 12
-#define FAN_CHANNEL 0
 #define FAN_FREQ 5000
 #define FAN_RESOLUTION 8
 // FAN CONTROL VARIABLES - Lab 12
 float tempPoint = 24.0;
 int fanLevel = 0;
+bool flashRedLED = false;
 void adjustFanSpeed() {
     int potValue = analogRead(POT_PIN);
     tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
     bool tooHot = sensorReady && tempCount > 0 &&
                   averageTemperature > tempPoint;
     changeStatus(HOT_MASK, tooHot);
-    if (statusOn(OCCUPIED_MASK) && tooHot) {
+    if (statusOn(OCCUPIED_MASK) && tooHot && !flashRedLED) {
         float difference = averageTemperature - tempPoint;
         fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
         if (fanLevel > 255)
@@ -414,6 +417,7 @@ void setup() {
   pinMode(OLED_CS, OUTPUT);
 
   deselectSPI();
+  SPI.begin(SPI.SCK, SPI_MISO, SPI_MOSI);
 
   // Lab 12 - ADC and PWM
   analogReadResolution(12);
