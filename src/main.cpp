@@ -73,30 +73,40 @@ float getAverage() {
 
 // storing new temp values in the array
 void readTemperature() {
-    if (sensorReady) {
-        float currentTemp = bmp.readTemperature();
-		Serial.print("Raw temperature: ");
-		Serial.println(currentTemp, 2);
 
+    if (sensorReady == true) {
+
+        float currentTemp = bmp.readTemperature();
+        Serial.print("Raw temperature: ");
+        Serial.println(currentTemp, 2);
         if (!isnan(currentTemp) &&
-            currentTemp >= 0 &&
-             currentTemp <= 50) {
-         
+            currentTemp >= 10 &&
+            currentTemp <= 32) {
             temperatures[tempIndex] = currentTemp;
             tempIndex++;
             if (tempIndex == NUM_SAMPLES) {
                 tempIndex = 0;
-          }
+            }
 
             if (tempCount < NUM_SAMPLES) {
                 tempCount++;
-          }
+            }
+
             averageTemperature = getAverage();
             Serial.print("Average temperature: ");
-            Serial.println(averageTemperature, 1);
-          }
+            Serial.println(averageTemperature, 2);
+            Serial.print("Temperature count: ");
+            Serial.println(tempCount);
+
+        } else {
+            Serial.println("Invalid temperature reading");
         }
-     }
+
+    } else {
+        Serial.println("BMP280 sensor not ready");
+	 (}
+   }
+    
 
 // ------------------------------- Data Logging (Done by James, 1/3) -------------------------------
 // [3] D. Saju, “Lab #5: SPI & SD Card” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
@@ -404,7 +414,7 @@ void setup() {
   Serial.begin(115200);
   Serial.println("Program Started");
   Wire.begin(BMP_SDA, BMP_SCL);
-  SPI.begin();
+  SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
 
   // Pin Setup
   pinMode(GREEN_LED, OUTPUT); // RFID Check-In
