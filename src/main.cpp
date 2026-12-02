@@ -10,7 +10,7 @@
 #include <Adafruit_SSD1306.h> // OLED Display Library
 #include <Arduino.h> // Arduino Library
 #include <ArduinoJson.h> // Json Library
-#include <BLE_UART.h> // Bluetooth Library
+// #include <BLE_UART.h> // Bluetooth Library
 #include <MFRC522.h> // RFID Library
 #include <SD.h> // SD Card Library
 #include <SPI.h> // SPI Library
@@ -330,15 +330,15 @@ void dataPage() {
 }
 
 // ------------------------------- Staff Message over BLE (Done by Desire) -------------------------------
-String staffMessage = "";
-void checkStaffMessages() {
-    if (bleMessageAvailable() == true) {
-        staffMessage = bleReadMessage();
-        Serial.print("Received: ");
-        Serial.println(staffMessage);
-        bleSend("Message received");
-    }
-}
+// String staffMessage = "";
+// void checkStaffMessages() {
+//     if (bleMessageAvailable() == true) {
+//         staffMessage = bleReadMessage();
+//         Serial.print("Received: ");
+//         Serial.println(staffMessage);
+//         bleSend("Message received");
+//     }
+// }
 
 // Displaying on the OLED lab 6 & 8
 #define SCREEN_WIDTH 128
@@ -385,14 +385,14 @@ void updateDisplay() {
             display.println("HELP REQUESTED");
         }
         // BLE Staff Message
-        if (staffMessage != "") {
-            display.print("Staff: ");
-            display.println(staffMessage);
+        // if (staffMessage != "") {
+        //    display.print("Staff: ");
+        //    display.println(staffMessage);
         }
         display.display();
         deselectSPI();
     }
-}
+//}
 
 void setup() {
   // Standard Setup
@@ -447,7 +447,7 @@ void setup() {
   printStatusByte();
 
   // Start Bluetooth - Lab 8
-  bleBegin("SmartStudyRoom");
+  // bleBegin("SmartStudyRoom");
 
   // Data Logging Setup
   // [12] https://esp32io.com/tutorials/esp32-sd-card
@@ -511,8 +511,8 @@ void loop() {
     updateDisplay();
   }
 
-  // Staff Message Loop
-  checkStaffMessages();
+  // BLE Loop
+  // checkStaffMessages();
 
   // Server Loop
   server.handleClient();
