@@ -109,6 +109,8 @@ void allIndicatorsOff() {
 void onAccessGranted() {
   allIndicatorsOff();
   roomOccupied = !roomOccupied;
+  setOccupied(roomOccupied);
+
   if (roomOccupied == true) {       // Runs if the room is occupied
     digitalWrite(GREEN_LED, HIGH); 
     onEvent("Check-In", "Check-In Logged");
@@ -183,21 +185,26 @@ float getAverage() {
 void readTemperature() {
     if (sensorReady) {
         float currentTemp = bmp.readTemperature();
-        if (!isnan(currentTemp)) {
+        if (!isnan(currentTemp) &&
+            currentTemp >= 0 &&
+             currentTemp <= 50) {
+         
             temperatures[tempIndex] = currentTemp;
             tempIndex++;
-            if (tempIndex == 10) {
+            if (tempIndex == NUM_SAMPLES) {
                 tempIndex = 0;
-            }
-            if (tempCount < 10) {
+          }
+
+            if (tempCount < NUM_SAMPLES) {
                 tempCount++;
-            }
+          }
             averageTemperature = getAverage();
             Serial.print("Average temperature: ");
             Serial.println(averageTemperature, 1);
+          }
         }
-    }
-}
+     }
+
 
 // ------------------------------- Event and Status Byte (Done by Desire, 2/3) -------------------------------
 // Status Byte (lecture 2 slides)
@@ -236,9 +243,11 @@ bool statusOn(byte mask) {
 
 void setOccupied(bool occupied) {
     changeStatus(OCCUPIED_MASK, occupied);
+
     if (occupied == true) {
         Serial.println("Room occupied");
     } else {
+       changeStatus(HELP_MASK, false);
         Serial.println("Room free");
     }
 }
@@ -308,7 +317,7 @@ WebServer server(80); // Create web server
 // dataPage() serves a JSON document
 void dataPage() {
   JsonDocument doc; // Create JSON document
-  doc["roomOccupied"] = roomOccupied; // Add room status
+  doc["roomOccupied"] = statusOn(OCCUPIED_MASK); // Add room status
   doc["averageTemperature"] = averageTemperature; // Add average temperature
   doc["fanLevel"] = fanLevel; // Add fan level
   doc["statusByte"] = statusByte; // Add status byte
@@ -387,7 +396,6 @@ void setup() {
   // Standard Setup
   Serial.begin(115200);
   Serial.println("Program Started");
-  SPI.begin();
   Wire.begin(BMP_SDA, BMP_SCL);
 
   // Pin Setup
@@ -395,6 +403,11 @@ void setup() {
   pinMode(RED_LED, OUTPUT); // RFID Check-In
   pinMode(HELP_BUTTON, INPUT_PULLUP);
   pinMode(POT_PIN, INPUT);
+  pinMode(POT_PIN, INPUT);
+  pinMode(RFID_SS, OUTPUT);
+  pinMode(SD_CS, OUTPUT);
+  pinMode(OLED_CS, OUTPUT);
+  
   deselectSPI();
 
   // Lab 12 - ADC and PWM
@@ -496,14 +509,7 @@ void loop() {
     updateDisplay();
   }
 
-  // Temporary occupancy test without RFID
-  if (Serial.available() > 0) {
-    char command = Serial.read();
-    if (command == 'o') {
-      setOccupied(!statusOn(OCCUPIED_MASK));
-    }
-  }
-
+ 
   // Loop
   checkStaffMessages();
 
