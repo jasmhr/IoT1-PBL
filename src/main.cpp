@@ -388,13 +388,11 @@ void setup() {
   Serial.begin(115200);
   Serial.println("Program Started");
   SPI.begin();
+  Wire.begin(BMP_SDA, BMP_SCL);
 
   // Pin Setup
   pinMode(GREEN_LED, OUTPUT); // RFID Check-In
   pinMode(RED_LED, OUTPUT); // RFID Check-In
-  pinMode(RFID_SS, OUTPUT);
-  pinMode(SD_CS, OUTPUT);
-  pinMode(OLED_CS, OUTPUT);
   pinMode(HELP_BUTTON, INPUT_PULLUP);
   pinMode(POT_PIN, INPUT);
   deselectSPI();
@@ -404,10 +402,6 @@ void setup() {
   analogSetAttenuation(ADC_11db);
   ledcAttach(FAN_LED, FAN_FREQ, FAN_RESOLUTION);
   ledcWrite(FAN_LED, 0);
-
-  // SPI and I2C
-  SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
-  Wire.begin(BMP_SDA, BMP_SCL);
 
   // Lab 6 - BMP280
   sensorReady = bmp.begin(0x76);
