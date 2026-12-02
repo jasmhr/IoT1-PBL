@@ -21,7 +21,7 @@
 // Pin Numbers
 #define GREEN_LED 33
 #define RED_LED 4
-#define FAN_LED  25
+#define FAN_LED 25
 #define POT_PIN 34
 #define SPI_SCK 18
 #define SPI_MISO 19
@@ -37,27 +37,114 @@
 #define HELP_BUTTON 32
 
 
-// Global Variables
+// Event and Status Byte (Done by Desire, 3/3)
+
 // Status Byte (lecture 2 slides)
 const byte OCCUPIED_MASK = 0b00000001;
 const byte HOT_MASK      = 0b00000010;
 const byte HELP_MASK     = 0b00000100;
 byte statusByte = 0;
 
-String staffMessage = "";
+void printStatusByte()
+{
+    Serial.print("Status byte: ");
 
-// OLED Display 
-#define SCREEN_WIDTH 128
-#define SCREEN_HEIGHT 64
-Adafruit_BMP280 bmp;
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI,
-                         OLED_DC, OLED_RST, OLED_CS);
-// pwm fan control - Lab 12
-#define FAN_CHANNEL 0
-#define FAN_FREQ 5000
-#define FAN_RESOLUTION 8
+    for (int bit = 7; bit >= 0; bit--)
+    {
+        Serial.print((statusByte >> bit) & 1);
+    }
+
+    Serial.println();
+}
+
+void changeStatus(byte mask, bool turnOn)
+{
+    byte previous = statusByte;
+
+    if (turnOn == true)
+    {
+        statusByte |= mask;
+    }
+    else
+    {
+        statusByte &= ~mask;
+    }
+
+    if (previous != statusByte)
+    {
+        printStatusByte();
+    }
+}
+
+bool statusOn(byte mask)
+{
+    bool result = false;
+
+    if ((statusByte & mask) != 0)
+    {
+        result = true;
+    }
+
+    return result;
+}
+
+void setOccupied(bool occupied)
+{
+    changeStatus(OCCUPIED_MASK, occupied);
+
+    if (occupied == true)
+    {
+        Serial.println("Room occupied");
+    }
+    else
+    {
+        Serial.println("Room free");
+    }
+}
+
+
+// Help Button - Lab 10
+
+volatile bool helpFlag = false;
+unsigned long lastHelpTime = 0;
+const unsigned long HELP_DEBOUNCE = 250;
+
+void IRAM_ATTR helpISR()
+{
+    helpFlag = true;
+}
+
+void checkHelpButton()
+{
+    if (helpFlag == true)
+    {
+        noInterrupts();
+        helpFlag = false;
+        interrupts();
+
+        unsigned long now = millis();
+
+        if (lastHelpTime == 0 ||
+            now - lastHelpTime >= HELP_DEBOUNCE)
+        {
+            if (digitalRead(HELP_BUTTON) == LOW)
+            {
+                lastHelpTime = now;
+                changeStatus(HELP_MASK, true);
+                Serial.println("Help Button Pressed");
+            }
+        }
+    }
+}
+
+
+// RFID Check-In (Done by James, 1/3)
+
+
+// Sensing & Display (Done by Desire, 1/3)
 
 // SENSING AND AVERAGING VARIABLES Lab 6 & 11
+Adafruit_BMP280 bmp;
 
 const int NUM_SAMPLES = 10;
 float temperatures[NUM_SAMPLES];
@@ -67,38 +154,20 @@ float averageTemperature = 0;
 int tempIndex = 0;
 int tempCount = 0;
 
-// FAN CONTROL VARIABLES - Lab 12
-float tempPoint = 24.0;
-int fanLevel = 0;
-
-// SENSOR AND DISPLAY INITIALIZATION FLAGS - Lab 6
+// Sensor Initialization Flag - Lab 6
 bool sensorReady = false;
-bool oledReady = false;
-// 
-volatile bool helpFlag = false;
-unsigned long lastHelpTime = 0;
+
+// Temperature Timer - Lab 10
 unsigned long lastTempTime = 0;
-unsigned long lastDisplayTime = 0;
 const unsigned long TEMP_INTERVAL = 2000;
-const unsigned long DISPLAY_INTERVAL = 500;
-const unsigned long HELP_DEBOUNCE = 250;
 
-
-
-
-
-
-// RFID Check-In (Done by James, 1/3)
-
-
-
-
-// Sensing & Display (Done by Desire, 1/3)
-void deselectSPI() {
-  digitalWrite(RFID_SS, HIGH);
-  digitalWrite(SD_CS, HIGH);
-  digitalWrite(OLED_CS, HIGH);
+void deselectSPI()
+{
+    digitalWrite(RFID_SS, HIGH);
+    digitalWrite(SD_CS, HIGH);
+    digitalWrite(OLED_CS, HIGH);
 }
+
 // calculating averages of store tmp valuesLab 11
 float getAverage()
 {
@@ -118,24 +187,28 @@ float getAverage()
     return average;
 }
 
-// storing new temp values in the array  
+// storing new temp values in the array
 void readTemperature()
 {
     if (sensorReady)
     {
         float currentTemp = bmp.readTemperature();
+
         if (!isnan(currentTemp))
         {
             temperatures[tempIndex] = currentTemp;
             tempIndex++;
+
             if (tempIndex == 10)
             {
                 tempIndex = 0;
             }
+
             if (tempCount < 10)
             {
                 tempCount++;
             }
+
             averageTemperature = getAverage();
 
             Serial.print("Average temperature: ");
@@ -144,78 +217,80 @@ void readTemperature()
     }
 }
 
-//  Displaying on the OLED lab 6 & 8 
-// Event and Status Byte (Done by Desire, 3/3)
-void printStatusByte()
-{
-    Serial.print("Status byte: ");
-    for (int bit = 7; bit >= 0; bit--)
-    {
-        Serial.print((statusByte >> bit) & 1);
-    }
-    Serial.println();
-}
-
-void changeStatus(byte mask, bool turnOn)
-{
-    byte previous = statusByte;
-    if (turnOn == true)
-    {
-        statusByte |= mask;
-    }
-    else
-    {
-        statusByte &= ~mask;
-    }
-    if (previous != statusByte)
-    {
-        printStatusByte();
-    }
-}
-bool statusOn(byte mask)
-{
-    bool result = false;
-
-    if ((statusByte & mask) != 0)
-    {
-        result = true;
-    }
-
-    return result;
-}
-void setOccupied(bool occupied)
-{
-    changeStatus(OCCUPIED_MASK, occupied);
-
-    if (occupied == true)
-    {
-        Serial.println("Room occupied");
-    }
-    else
-    {
-        Serial.println("Room free");
-    }
-}
 
 // Fan Control - Lab 12 is used as reference (Done by Desire, 2/3)
 
-void adjustFanSpeed() {
-  int potValue = analogRead(POT_PIN);
-  tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
-   bool tooHot = sensorReady && tempCount > 0 &&
-                averageTemperature > tempPoint;
-  changeStatus(HOT_MASK, tooHot);
+// pwm fan control - Lab 12
+#define FAN_CHANNEL 0
+#define FAN_FREQ 5000
+#define FAN_RESOLUTION 8
 
-  if (statusOn(OCCUPIED_MASK) && tooHot) {
-    float difference = averageTemperature - tempPoint;
-    fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
-    if (fanLevel > 255) fanLevel = 255;
-    if (fanLevel < 1) fanLevel = 1;
-  } else {
-    fanLevel = 0;
-  }
-  ledcWrite(FAN_LED, fanLevel);
+// FAN CONTROL VARIABLES - Lab 12
+float tempPoint = 24.0;
+int fanLevel = 0;
+
+void adjustFanSpeed()
+{
+    int potValue = analogRead(POT_PIN);
+    tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
+
+    bool tooHot = sensorReady && tempCount > 0 &&
+                  averageTemperature > tempPoint;
+
+    changeStatus(HOT_MASK, tooHot);
+
+    if (statusOn(OCCUPIED_MASK) && tooHot)
+    {
+        float difference = averageTemperature - tempPoint;
+        fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
+
+        if (fanLevel > 255)
+            fanLevel = 255;
+
+        if (fanLevel < 1)
+            fanLevel = 1;
+    }
+    else
+    {
+        fanLevel = 0;
+    }
+
+    ledcWrite(FAN_LED, fanLevel);
 }
+
+
+// Staff Message over BLE - Lab 8 (Done by Desire & James, 1/1)
+
+String staffMessage = "";
+
+void checkStaffMessages()
+{
+    if (bleMessageAvailable() == true)
+    {
+        staffMessage = bleReadMessage();
+
+        Serial.print("Received: ");
+        Serial.println(staffMessage);
+
+        bleSend("Message received");
+    }
+}
+
+
+// Displaying on the OLED lab 6 & 8
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI,
+                         OLED_DC, OLED_RST, OLED_CS);
+
+// Display Initialization Flag - Lab 6
+bool oledReady = false;
+
+// Display Timer - Lab 10
+unsigned long lastDisplayTime = 0;
+const unsigned long DISPLAY_INTERVAL = 500;
 
 void updateDisplay()
 {
@@ -281,60 +356,15 @@ void updateDisplay()
 }
 
 
-// Help Button - Lab 10
-void IRAM_ATTR helpISR()
-{
-    helpFlag = true;
-}
-
-void checkHelpButton()
-{
-    if (helpFlag == true)
-    {
-        noInterrupts();
-        helpFlag = false;
-        interrupts();
-
-        unsigned long now = millis();
-
-        if (lastHelpTime == 0 ||
-            now - lastHelpTime >= HELP_DEBOUNCE)
-        {
-            if (digitalRead(HELP_BUTTON) == LOW)
-            {
-                lastHelpTime = now;
-                changeStatus(HELP_MASK, true);
-                Serial.println("Help Button Pressed");
-            }
-        }
-    }
-}
 // Data Logging (Done by James, 2/3)
-
 
 
 // Staff Data Page (Done by James, 3/3)
 
 
-
-// Staff Message over BLE - Lab 8 (Done by Desire & James, 1/1)
-
-void checkStaffMessages()
-{
-    if (bleMessageAvailable() == true)
-    {
-        staffMessage = bleReadMessage();
-
-        Serial.print("Received: ");
-        Serial.println(staffMessage);
-
-        bleSend("Message received");
-    }
-}
+// Setup
 
 void setup()
-
-
 {
     Serial.begin(115200);
 
@@ -403,14 +433,12 @@ void setup()
     updateDisplay();
     printStatusByte();
 
-    // Start Bluetooth Lab 8
-bleBegin("SmartStudyRoom");
+    // Start Bluetooth - Lab 8
+    bleBegin("SmartStudyRoom");
 }
 
 
-
 void loop()
-
 {
     unsigned long now = millis();
 
@@ -443,5 +471,6 @@ void loop()
             setOccupied(!statusOn(OCCUPIED_MASK));
         }
     }
+
     checkStaffMessages();
 }
