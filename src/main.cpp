@@ -511,8 +511,7 @@ void loop() {
     updateDisplay();
   }
 
- 
-  // Loop
+  // Staff Message Loop
   checkStaffMessages();
 
   // Server Loop
