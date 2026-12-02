@@ -202,14 +202,13 @@ void checkHelpButton() {
 // FAN CONTROL VARIABLES - Lab 12
 float tempPoint = 24.0;
 int fanLevel = 0;
-bool flashRedLED = false;
 void adjustFanSpeed() {
     int potValue = analogRead(POT_PIN);
     tempPoint = map(potValue, 0, 4095, 180, 300) / 10.0;
     bool tooHot = sensorReady && tempCount > 0 &&
                   averageTemperature > tempPoint;
     changeStatus(HOT_MASK, tooHot);
-    if (statusOn(OCCUPIED_MASK) && tooHot && !flashRedLED) {
+    if (statusOn(OCCUPIED_MASK) && tooHot) {
         float difference = averageTemperature - tempPoint;
         fanLevel = map((int)(difference * 10), 0, 60, 0, 255);
         if (fanLevel > 255)
@@ -405,6 +404,7 @@ void setup() {
   Serial.begin(115200);
   Serial.println("Program Started");
   Wire.begin(BMP_SDA, BMP_SCL);
+  SPI.begin();
 
   // Pin Setup
   pinMode(GREEN_LED, OUTPUT); // RFID Check-In
@@ -417,7 +417,6 @@ void setup() {
   pinMode(OLED_CS, OUTPUT);
 
   deselectSPI();
-  SPI.begin(SPI.SCK, SPI_MISO, SPI_MOSI);
 
   // Lab 12 - ADC and PWM
   analogReadResolution(12);
