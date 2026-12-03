@@ -37,8 +37,9 @@
 #define HELP_BUTTON 32
 
 // ------------------------------- Sensing & Display (Done by Desire, 1/3) -------------------------------
-// [1] Lab 6
-// [2] Lab 11
+// [1] D. Saju, "Lab #6: Environmental Monitoring Using I2C Sensors and OLED Displays” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+// [2] D. Saju, "Lab #11: Arrays, Loops and JSON" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
+
 Adafruit_BMP280 bmp;                                           // Creates BMP280 object
 
 const int NUM_SAMPLES = 10;                                    // number of temperature readings stored 
@@ -178,7 +179,8 @@ void setOccupied(bool occupied) {                                   // Updates t
 }
 
 // Help Button
-// [7] Lab 10                                                     volatile --> not assume the variable remains unchanged between accesses
+// [7] D. Saju, “Lab #10: Event-Driven Programming” 243-3E5-DW Internet of Things I, Dawson College, Fall 2026                                                    
+// volatile --> not assume the variable remains unchanged between accesses
 volatile bool helpFlag = false;                                     // Indicates whether the interrupt detected a button press
 unsigned long lastHelpTime = 0;                                     // Stores the time of the last accepted button press
 const unsigned long HELP_DEBOUNCE = 250;                            // Prevents repeated button events within 250 ms
@@ -208,7 +210,7 @@ void checkHelpButton() {
 
 // ------------------------------- Fan Control (Done by Desire, 1/3) -------------------------------
 // pwm fan control
-// [8] Lab 12
+// [8] D. Saju, "Lab #12: Analog Input and Output – ADC, DAC and PWM on the ESP32" 243-3E5-DW Internet of Things I, Dawson College, Fall 2026
 #define FAN_FREQ 5000
 #define FAN_RESOLUTION 8
 // FAN CONTROL VARIABLES - Lab 12
