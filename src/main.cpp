@@ -39,36 +39,37 @@
 // ------------------------------- Sensing & Display (Done by Desire, 1/3) -------------------------------
 // [1] Lab 6
 // [2] Lab 11
-Adafruit_BMP280 bmp;
-const int NUM_SAMPLES = 10;
-float temperatures[NUM_SAMPLES];
-float averageTemperature = 0;
+Adafruit_BMP280 bmp;                                           // Creates BMP280 object
+
+const int NUM_SAMPLES = 10;                                    // number of temperature readings stored 
+float temperatures[NUM_SAMPLES];                               //array that stores temperature readings
+float averageTemperature = 0;                                  // stores the caculated average 
 // Temperature index array & valid temperature readings
-int tempIndex = 0;
-int tempCount = 0;
+int tempIndex = 0;                                             // Position where the next temperature reading will be  stored 
+int tempCount = 0;                                             // number of valif temperature readings collected 
 // Sensor Initialization Flag - Lab 6
-bool sensorReady = false;
+bool sensorReady = false;                                      // Says if the BMP280 startup was succeful 
 // Temperature Timer - Lab 10
-unsigned long lastTempTime = 0;
-const unsigned long TEMP_INTERVAL = 2000;
+unsigned long lastTempTime = 0;                                // Stores the time of the last measurement
+const unsigned long TEMP_INTERVAL = 2000;                      // Measures every 2 seconds
 
 void deselectSPI() {
-    digitalWrite(RFID_SS, HIGH);
-    digitalWrite(SD_CS, HIGH);
-    digitalWrite(OLED_CS, HIGH);
+    digitalWrite(RFID_SS, HIGH);                               // Deselects the RFID reader
+    digitalWrite(SD_CS, HIGH);                                 // Deselects the SD card
+    digitalWrite(OLED_CS, HIGH);                               // Deselects the OLED display
 }
 
-// calculating averages of store tmp valuesLab 11
-float getAverage() {
-    float sum = 0;
-    float average = 0;
-    if (tempCount > 0) {
-        for (int i = 0; i < tempCount; i++) {
-            sum = sum + temperatures[i];
+// calculating averages of store tmp values Lab 11
+float getAverage() {                                           
+    float sum = 0;                                              // stores the sum of the temperaure readings
+    float average = 0;                                          // stores the calculated average 
+    if (tempCount > 0) {                                        // makes sure theres one valid reading that exist 
+        for (int i = 0; i < tempCount; i++) {                   // loops through the array for all valid readings
+            sum = sum + temperatures[i];                        // adds each readings to the sum 
         }
-        average = sum / tempCount;
+        average = sum / tempCount;                              // calculates the average by dividing the sum by the number of valid readings
     }
-    return average;
+    return average;                                             // Returns the calculated average
 }
 
 // storing new temp values in the array
@@ -76,23 +77,22 @@ void readTemperature() {
 
     if (sensorReady == true) {
 
-        float currentTemp = bmp.readTemperature();
+        float currentTemp = bmp.readTemperature();              
         Serial.print("Raw temperature: ");
         Serial.println(currentTemp, 2);
-        if (!isnan(currentTemp) &&
-            currentTemp >= 10 &&
-            currentTemp <= 32) {
-            temperatures[tempIndex] = currentTemp;
-            tempIndex++;
-            if (tempIndex == NUM_SAMPLES) {
+        if (!isnan(currentTemp))                                 // Ensures the temperature reading is valid
+        {
+            temperatures[tempIndex] = currentTemp;               // Stores the new reading
+            tempIndex++;                                         // Moves to the next array position
+            if (tempIndex == NUM_SAMPLES) {                      // Returns to the beginning when the array is full
                 tempIndex = 0;
             }
 
-            if (tempCount < NUM_SAMPLES) {
+            if (tempCount < NUM_SAMPLES) {                       // Increases the number of valid readings until 10 are collected
                 tempCount++;
             }
 
-            averageTemperature = getAverage();
+            averageTemperature = getAverage();                   // Updates the average temperature
             Serial.print("Average temperature: ");
             Serial.println(averageTemperature, 2);
             Serial.print("Temperature count: ");
@@ -104,7 +104,7 @@ void readTemperature() {
 
     } else {
         Serial.println("BMP280 sensor not ready");
-	 (}
+	 }
    }
     
 
@@ -132,73 +132,75 @@ void onEvent(const char* eventName, const char* logMessage) {
 
 // ------------------------------- Event and Status Byte (Done by Desire, 3/3) -------------------------------
 // [6] Status Byte (lecture 2 slides)
-const byte OCCUPIED_MASK = 0b00000001;
-const byte HOT_MASK      = 0b00000010;
-const byte HELP_MASK     = 0b00000100;
+const byte OCCUPIED_MASK = 0b00000001;                              // Bit 0 represents room occupancy
+const byte HOT_MASK      = 0b00000010;                              // Bit 1 represents high temperature
+const byte HELP_MASK     = 0b00000100;                              // Bit 2 represents a help request
 
-byte statusByte = 0;
+
+byte statusByte = 0;                                                // Stores all room statuses in a single byte
 void printStatusByte() {
-    Serial.print("Status byte: ");
-    for (int bit = 7; bit >= 0; bit--) {
-        Serial.print((statusByte >> bit) & 1);
+    Serial.print("Status byte: ");                                  // Displays the status byte
+    for (int bit = 7; bit >= 0; bit--) {                            // Loops through all 8 bits from left to right
+        Serial.print((statusByte >> bit) & 1);                      // Shifts the selected bit to position 0 and extracts its value
     }
     Serial.println();
 }
 
 void changeStatus(byte mask, bool turnOn) {
-    byte previous = statusByte;
+    byte previous = statusByte;                                     // Saves the previous status byte
     if (turnOn == true) {
-        statusByte |= mask;
+        statusByte |= mask;                                         // Sets the selected bit to 1
     } else {
-        statusByte &= ~mask;
+        statusByte &= ~mask;                                        // Clears the selected bit to 0
     }
-    if (previous != statusByte) {
+    if (previous != statusByte) {                                   // Prints the status byte only when its value changes
         printStatusByte();
     }
 }
 
 bool statusOn(byte mask) {
-    bool result = false;
-    if ((statusByte & mask) != 0) {
+    bool result = false;                                            // Assumes the selected status is inactive
+    if ((statusByte & mask) != 0) {                                 // Checks whether the selected bit is set to 1
         result = true;
     }
-    return result;
+    return result;                                                  // Returns the state of the selected status
 }
 
-void setOccupied(bool occupied) {
+void setOccupied(bool occupied) {                                   // Updates the occupancy bit
     changeStatus(OCCUPIED_MASK, occupied);
 
     if (occupied == true) {
-        Serial.println("Room occupied");
+        Serial.println("Room occupied");                            // Confirms a check-in
     } else {
-       changeStatus(HELP_MASK, false);
-        Serial.println("Room free");
+       changeStatus(HELP_MASK, false);                              // Clears the help request on checkout
+        Serial.println("Room free");                                // Confirms a checkout
     }
 }
 
 // Help Button
-// [7] Lab 10
-volatile bool helpFlag = false;
-unsigned long lastHelpTime = 0;
-const unsigned long HELP_DEBOUNCE = 250;
-
-void IRAM_ATTR helpISR() {
-    helpFlag = true;
-}
+// [7] Lab 10                                                     volatile --> not assume the variable remains unchanged between accesses
+volatile bool helpFlag = false;                                     // Indicates whether the interrupt detected a button press
+unsigned long lastHelpTime = 0;                                     // Stores the time of the last accepted button press
+const unsigned long HELP_DEBOUNCE = 250;                            // Prevents repeated button events within 250 ms
+                           
+void IRAM_ATTR helpISR() {                                          // Interrupt Service Routine for the help button
+    helpFlag = true;                                                // Signals that the help button interrupt occurred
+}                                                          
 
 void checkHelpButton() {
-    if (helpFlag == true)
+    if (helpFlag == true)                                           // Checks if the interrupt detected a button press
     {
-        noInterrupts();
-        helpFlag = false;
-        interrupts();
-        unsigned long now = millis();
-        if (lastHelpTime == 0 || now - lastHelpTime >= HELP_DEBOUNCE) {
-            if (digitalRead(HELP_BUTTON) == LOW) {
-                lastHelpTime = now;
-                changeStatus(HELP_MASK, true);
+        noInterrupts();                                             // Temporarily disables interrupts
+        helpFlag = false;                                           // Clears the interrupt flag
+        interrupts();                                               // Re-enables interrupts
+        unsigned long now = millis();                               // Gets the current program runtime
+        if (lastHelpTime == 0 ||
+           now - lastHelpTime >= HELP_DEBOUNCE) {                   // Checks if this is the first press or the debounce period has passed
+            if (digitalRead(HELP_BUTTON) == LOW) {                  // Confirms that the button is currently pressed
+                lastHelpTime = now;                                 // Stores the accepted button press time
+                changeStatus(HELP_MASK, true);                      // Activates the help status bit
                 Serial.println("Help Button Pressed");
-                onEvent("Help Requested", "Help Request Logged"); // Log Help Request (Data Logging)
+                onEvent("Help Requested", "Help Request Logged");   // Log Help Request (Data Logging)
             }
         }
     }
@@ -356,33 +358,35 @@ void dataPage() {
 // }
 
 // Displaying on the OLED lab 6 & 8
-#define SCREEN_WIDTH 128
-#define SCREEN_HEIGHT 64
+#define SCREEN_WIDTH 128                                           // OLED width in pixels
+#define SCREEN_HEIGHT 64                                           // OLED height in pixels
+
+// Creates the OLED display object using SPI communication
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &SPI, OLED_DC, OLED_RES, OLED_CS);
 
 // Display Initialization Flag - Lab 6
-bool oledReady = false;
+bool oledReady = false;                                            // Indicates whether the OLED initialized successfully
 
 // Display Timer - Lab 10
-unsigned long lastDisplayTime = 0;
-const unsigned long DISPLAY_INTERVAL = 500;
+unsigned long lastDisplayTime = 0;                                 // Stores the last display update time
+const unsigned long DISPLAY_INTERVAL = 500;                        // Refreshes the display every 500 ms
 
 void updateDisplay() {
-  if (oledReady == true) {
-      deselectSPI();
-      display.clearDisplay();
-      display.setTextColor(SSD1306_WHITE);
-      display.setTextSize(1);
-      display.setCursor(0, 0);
-      display.println("Smart Study Room");
+  if (oledReady == true) {                                         // Checks whether the OLED is ready
+      deselectSPI();                                               // Deselects all SPI devices
+      display.clearDisplay();                                      // Clears the previous display buffer
+      display.setTextColor(SSD1306_WHITE);                         // Sets the text color
+      display.setTextSize(1);                                      // Sets the text size
+      display.setCursor(0, 0);                                     // Positions the cursor at the top-left corner
+      display.println("Smart Study Room");                         // Displays the project title
       // Room Status
-      if (statusOn(OCCUPIED_MASK) == true) {
-        display.println("Room: Occupied");
+      if (statusOn(OCCUPIED_MASK) == true) {                       // Displays the current room occupancy
+        display.println("Room: Occupied");         
       } else {
           display.println("Room: Free");
         }
       // Average Temperature
-      display.print("Avg temp: ");
+      display.print("Avg temp: ");                                 // Displays the average temperature
       if (tempCount > 0) {
         display.print(averageTemperature);
       } else {
@@ -390,13 +394,13 @@ void updateDisplay() {
         }
         display.println(" C");
         // Set Point and Fan Level
-        display.print("Set point: ");
+        display.print("Set point: ");                              // Displays the desired temperature set point 
         display.print(tempPoint);
         display.println(" C");
-        display.print("Fan PWM: ");
+        display.print("Fan PWM: ");                                // Displays the current fan PWM value
         display.println(fanLevel);
         // Help Request
-        if (statusOn(HELP_MASK) == true) {
+        if (statusOn(HELP_MASK) == true) {                         // Displays the help request if bit 2 is active
             display.println("HELP REQUESTED");
         }
         // BLE Staff Message
@@ -413,15 +417,14 @@ void setup() {
   // Standard Setup
   Serial.begin(115200);
   Serial.println("Program Started");
-  Wire.begin(BMP_SDA, BMP_SCL);
+  Wire.begin(BMP_SDA, BMP_SCL);                                     // Initializes I2C communication using the BMP280 pins
   SPI.begin(SPI_SCK, SPI_MISO, SPI_MOSI);
 
   // Pin Setup
   pinMode(GREEN_LED, OUTPUT); // RFID Check-In
   pinMode(RED_LED, OUTPUT); // RFID Check-In
-  pinMode(HELP_BUTTON, INPUT_PULLUP);
-  pinMode(POT_PIN, INPUT);
-  pinMode(POT_PIN, INPUT);
+  pinMode(HELP_BUTTON, INPUT_PULLUP);                              // Configures the help button using the internal pull-up resistor
+  pinMode(POT_PIN, INPUT);                                         // Configures the potentiometer as an analog input
   pinMode(RFID_SS, OUTPUT);
   pinMode(SD_CS, OUTPUT);
   pinMode(OLED_CS, OUTPUT);
@@ -429,15 +432,15 @@ void setup() {
   deselectSPI();
 
   // Lab 12 - ADC and PWM
-  analogReadResolution(12);
-  analogSetAttenuation(ADC_11db);
-  ledcAttach(FAN_LED, FAN_FREQ, FAN_RESOLUTION);
-  ledcWrite(FAN_LED, 0);
+  analogReadResolution(12);                                        // Configures the ADC to use 12-bit resolution                        
+  analogSetAttenuation(ADC_11db);                                  // Configures the ADC attenuation for the potentiometer voltage range
+  ledcAttach(FAN_LED, FAN_FREQ, FAN_RESOLUTION);                   // Configures the fan LED with a kHz, 8-bit PWM signal
+  ledcWrite(FAN_LED, 0);                                           // Ensures the fan starts in the OFF state
 
   // Lab 6 - BMP280
-  sensorReady = bmp.begin(0x76);
+  sensorReady = bmp.begin(0x76);                                   // Attempts to initialize the BMP280 at I2C address 0x76
   if (sensorReady == false) {
-      sensorReady = bmp.begin(0x77);
+      sensorReady = bmp.begin(0x77);                               // Attempts the alternative I2C address
     }
     if (sensorReady == false) {
       Serial.println("BMP280 not found");
@@ -446,21 +449,21 @@ void setup() {
     }
 
   // Lab 6 & 8 - OLED
-  deselectSPI();
-  oledReady = display.begin(SSD1306_SWITCHCAPVCC);
+  deselectSPI();                                                   // Deselects the shared SPI devices
+  oledReady = display.begin(SSD1306_SWITCHCAPVCC);                 // Initializes the OLED display
   if (oledReady == false) {
       Serial.println("OLED initialization failed");
   } else {
       Serial.println("OLED Started");
   }
-  deselectSPI();
+  deselectSPI();                                                   // Deselects the SPI devices after initialization
 
-  // Lab 10 - Interrupt
+  // Lab 10 - Interrupt                                            // Attaches an interrupt that detects a HIGH-to-LOW button transition
   attachInterrupt(digitalPinToInterrupt(HELP_BUTTON),helpISR,FALLING);
-  readTemperature();
-  adjustFanSpeed();
-  updateDisplay();
-  printStatusByte();
+  readTemperature();                                               // Collects the first temperature reading
+  adjustFanSpeed();                                                // Calculates the initial set point and fan level
+  updateDisplay();                                                 // Displays the initial room information
+  printStatusByte();                                               // Displays the initial status byte
 
   // Start Bluetooth - Lab 8
   // bleBegin("SmartStudyRoom");
@@ -507,27 +510,28 @@ void setup() {
 }
 
 void loop() {
-  unsigned long now = millis();
+  unsigned long now = millis();                                     // Stores the current program runtime
 
-  // Help Button Loop
-  checkHelpButton();
+  // Help Button 
+  checkHelpButton();                                                // Checks for help button events 
   
   // Read temperature every 2 seconds
-  if (now - lastTempTime >= TEMP_INTERVAL) {
-      lastTempTime = now;
-      readTemperature();
+  if (now - lastTempTime >= TEMP_INTERVAL) {                 
+      lastTempTime = now;                                           // Updates the temperature timer
+
+      readTemperature();                                            // Reads and averages the temperature
   }
 
   // Adjust fan speed
-  adjustFanSpeed();
+  adjustFanSpeed();                                                 // Continuously adjusts the fan based on room conditions
 
-  // Update OLED every 500 ms
-  if (now - lastDisplayTime >= DISPLAY_INTERVAL) {
-    lastDisplayTime = now;
-    updateDisplay();
+  // Update OLED every 500 ms 
+  if (now - lastDisplayTime >= DISPLAY_INTERVAL) {         
+    lastDisplayTime = now;                                          // Updates the display timer
+    updateDisplay();                                                // Refreshes the OLED information
   }
 
-  // BLE Loop
+  // BLE 
   // checkStaffMessages();
 
   // Server Loop
